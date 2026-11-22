@@ -16,7 +16,7 @@ script = ExtResource("1")
 script = ExtResource("2")
 
 [node name="Player" type="CharacterBody3D" parent="."]
-position = Vector3(0.85, 0.1, 2.55)
+position = Vector3(2.4, 0.1, 2.4)
 script = ExtResource("3")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Player"]
@@ -45,12 +45,12 @@ target_position = Vector3(0, 0, -2.4)
 enabled = true
 
 [node name="Wren" type="Node3D" parent="."]
-position = Vector3(3.0, 0.05, 1.15)
-rotation = Vector3(0, -0.8, 0)
+position = Vector3(4.05, 0.05, 2.05)
+rotation = Vector3(0, -1.44, 0)
 script = ExtResource("4")
 
 [node name="Clock3D" type="Label3D" parent="."]
-position = Vector3(1.85, 0.635, 2.782)
+position = Vector3(2.4, 0.64, 3.455)
 rotation = Vector3(0, 3.1415927, 0)
 text = "11:59"
 font_size = 48

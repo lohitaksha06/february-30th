@@ -1,22 +1,44 @@
 extends Node3D
-## Prologue Part 1 director: wake in bed -> knocks -> wardrobe -> Wren -> push -> FALL.
-## docs/prologue.md beats 1,4,6,8,9 compressed to ~6 minutes. No enemies.
-## Everything is script-driven. Player only walks / looks / presses E.
+## Prologue director. This is deliberately player-driven after the wake:
+## the house waits for you to look at the clock, walk to the cake, come back,
+## and open the wardrobe. The only auto-advance is the midnight set piece once
+## you choose to return to your room.
+##
+## The old version fired the knocks on a 12 s timer and the push on a 6 s
+## timer, so the whole prologue could pass while the player was still reading
+## the first line. Nothing here advances on a clock except the fall and the
+## chapter card. docs/prologue.md beats 1-9.
 
-enum S { SELECT, LYING, SITUP, CLOCK, LIVING, EXPLORE, KNOCK, DOOR_OPEN, TALK, MOM, FALL, TITLE }
+enum S { SELECT, LYING, SITUP, FREE, RETURN, KNOCK, DOOR_OPEN, TALK, MOM, FALL, TITLE }
+
+## Mirrors of the house layout, used only for trigger radii.
+const BED_X1 := 4.8
+const HALL_X0 := 4.8
+const HALL_X1 := 6.4
+const HALL_Z1 := 5.8
+const LIVE_X0 := 6.4
+const LIVE_Z1 := 5.4
+const KITCHEN_Z0 := 5.4
 
 var state: int = S.SELECT
 var _t := 0.0
 var _knock_done := false
 var _mom_timer := 0.0
-var _push_window := 0.0
+var _mom_warned := false
 var _wake_ready := false
 var _clock_done := false
 var _seen_cake := false
+var _midnight_done := false
 var _knock_ready := false
 var _title_t := 0.0
 var _going := false
 var _mouse_free := true
+var _busy := false
+var _hall_seen := false
+var _mum_done := false
+var _photo_done := false
+var _mug_done := false
+var _wardrobe_said := false
 
 @onready var player: CharacterBody3D = $Player
 @onready var wren: Node3D = $Wren
@@ -92,7 +114,7 @@ func _build_tunnel() -> void:
 	_tunnel.name = "FallTunnel"
 	_tunnel.visible = false
 	# Wardrobe back is at approx (3.0, *, 0.2). Tunnel extends -Z behind it.
-	_tunnel.position = Vector3(3.0, 1.2, 0.2)
+	_tunnel.position = Vector3(4.05, 1.4, 1.6)
 	add_child(_tunnel)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.03, 0.02, 0.03)
@@ -105,7 +127,7 @@ func _build_tunnel() -> void:
 		# hollow illusion: big box with dark mat, camera flies through centre gap?
 		# cheaper: 4 planes per ring would be 56 nodes; instead use one inverted box per 4m.
 		ring.material_override = mat
-		ring.position = Vector3(0, 0, -2.0 - i * 2.0)
+		ring.position = Vector3(0, 0, -0.4 - i * 2.0)
 		_tunnel.add_child(ring)
 	# calendar pages floating past during fall (white quads, red tint light)
 	var page_mat := StandardMaterial3D.new()
@@ -117,7 +139,7 @@ func _build_tunnel() -> void:
 		q.size = Vector2(0.4, 0.55)
 		p.mesh = q
 		p.material_override = page_mat
-		p.position = Vector3(randf_range(-0.8, 0.8), randf_range(-1.0, 1.0), -1.0 - i * 1.3)
+		p.position = Vector3(randf_range(-0.8, 0.8), randf_range(-1.0, 1.0), -0.6 - i * 1.3)
 		p.rotation_degrees = Vector3(randf_range(-30, 30), randf_range(0, 90), randf_range(-20, 20))
 		_tunnel.add_child(p)
 	var red := OmniLight3D.new()
@@ -125,7 +147,7 @@ func _build_tunnel() -> void:
 	red.light_energy = 1.2
 	red.omni_range = 9.0
 	red.shadow_enabled = false
-	red.position = Vector3(0, 0.5, -6)
+	red.position = Vector3(0, 0.5, -5.0)
 	_tunnel.add_child(red)
 
 
@@ -326,7 +348,7 @@ func _start_select() -> void:
 	_fade_to(0.0, 1.5)
 	_select_title.visible = true
 	_select_sub.visible = true
-	_select_sub.text = "FEBRUARY 29th, 11:59 PM   ·   the day after your birthday"
+	_select_sub.text = "FEBRUARY 29th, 11:59 PM   ·   tomorrow you are eleven"
 	if not _select_title.has_meta("pulsing"):
 		_select_title.set_meta("pulsing", true)
 		var pulse := _select_title.create_tween().set_loops()
@@ -400,26 +422,26 @@ func _on_pick(g: String) -> void:
 
 func _start_lying() -> void:
 	state = S.LYING
-	# Hold the body before moving it: gravity would otherwise drop the capsule
-	# to the floor during the fade-in, so the "lying down" shot was lost.
 	player.set_physics_process(false)
-	# Lying in bed: the camera rides 1.62 m above the body origin, so lower
-	# the origin until the eye sits just above the mattress. (The old 0.78
-	# put the eye at 2.4 m, almost touching the 2.6 m ceiling.)
-	player.teleport(0.85, -0.55, 3.05, -0.15)
+	player.teleport(1.10, -0.55, 3.70, 0.0)
 	player.can_move = false
-	# Positive pitch looks UP in Godot (the old -1.02 was pitched at the bed,
-	# which is why the first shot was a flat blue slab). Head on the pillow,
-	# eye just above the mattress, ceiling and window in frame.
 	player.set_pitch(0.62)
 	_wake_ready = false
 	_fade.color.a = 1.0
-	_fade_to(0.0, 3.2)  # slow wake
+	_fade_to(0.0, 4.0)  # slow wake; do not rush the first shot
 	Clock.set_time(11, 59)
 	clock3d.text = "11:59"
 	AudioDirector.play_ambience()
-	_say("You are awake. The ceiling. The streetlight moving across it.", 5.0)
-	await get_tree().create_timer(3.6).timeout
+	_say("You are awake.", 2.5)
+	await get_tree().create_timer(2.5).timeout
+	if state != S.LYING:
+		return
+	_say("The streetlight is moving across the ceiling.", 4.0)
+	await get_tree().create_timer(3.2).timeout
+	if state != S.LYING:
+		return
+	_say("Tomorrow you are eleven.", 3.5)
+	await get_tree().create_timer(2.8).timeout
 	if state != S.LYING:
 		return
 	_wake_ready = true
@@ -433,66 +455,66 @@ func _sit_up() -> void:
 	_prompt.text = ""
 	GameState.sat_up = true
 	player.can_move = false
-	# Sit up in place first. The old version snapped the eye and the body to a
-	# standing spot in one frame, which read as a bug rather than waking up.
-	# Mouse look is off for the tween so it cannot fight the animation.
 	player.set_process_unhandled_input(false)
 	var head := player.get_node("Head") as Node3D
 	var tw := create_tween()
-	tw.tween_property(head, "rotation:x", 0.0, 1.4).set_trans(Tween.TRANS_SINE)
-	await get_tree().create_timer(1.5).timeout
+	tw.tween_property(head, "rotation:x", 0.0, 1.6).set_trans(Tween.TRANS_SINE)
+	await get_tree().create_timer(1.7).timeout
 	player.set_pitch(0.0)
-	_fade_to(0.85, 0.45)
-	await get_tree().create_timer(0.5).timeout
-	player.teleport(1.75, 0.1, 1.35, -1.9)
+	_fade_to(0.85, 0.5)
+	await get_tree().create_timer(0.55).timeout
+	# Stand at the foot of the bed, dead centre of the doorway (z = 2.2), so
+	# walking east does not clip the door jamb. This was the "can't walk" bug.
+	player.teleport(2.30, 0.1, 2.20, -1.9)
 	player.set_physics_process(true)
 	player.set_process_unhandled_input(true)
-	_fade_to(0.0, 0.8)
-	# The torch is yours from here. It is the only shadow map in the game,
-	# and it is what makes the hallway read as depth instead of paint.
+	_fade_to(0.0, 0.9)
 	player.set_flashlight(true)
-	# Turn the player toward the clock. The old version told them to look at
-	# it while the camera still faced the doorway, which read as a bug.
 	player.look_at_point(clock3d.global_position)
-	await get_tree().create_timer(0.55).timeout
+	await get_tree().create_timer(0.7).timeout
 	player.can_move = true
-	state = S.CLOCK
-	_prompt.text = "[E] check the clock"
-	_say("The clock is still on. Look at it.", 4.0)
+	state = S.FREE
+	_prompt.text = "look at the clock   [WASD]"
+	_say("Eleven years old tomorrow.", 4.0)
 
 
 func _check_clock() -> void:
-	if state != S.CLOCK or _clock_done:
+	if state != S.FREE or _clock_done or _busy:
 		return
+	if player.global_position.distance_to(Vector3(2.40, 0.0, 3.45)) > 2.0:
+		return
+	_busy = true
 	_clock_done = true
 	_prompt.text = ""
 	player.look_at_point(clock3d.global_position)
 	Clock.set_time(11, 59)
 	clock3d.text = "11:59"
-	_say("11:59. One more minute till my birthday.", 4.5)
+	_say("11:59.", 2.2)
+	await get_tree().create_timer(2.4).timeout
+	_say("One more minute till my birthday.", 4.0)
+	await get_tree().create_timer(3.4).timeout
+	_say("Mum left the cake out in the living room.", 4.0)
 	await get_tree().create_timer(3.2).timeout
-	if state != S.CLOCK:
-		return
-	state = S.LIVING
-	_say("Mum left the cake out. Eleven candles.", 4.0)
+	_busy = false
 
 
 func _see_cake() -> void:
-	if _seen_cake:
+	if state != S.FREE or _seen_cake or _busy:
 		return
+	if player.global_position.distance_to(Vector3(9.20, 0.0, 2.20)) > 3.2:
+		return
+	_busy = true
 	_seen_cake = true
 	_prompt.text = ""
-	player.look_at_point(Vector3(6.9, 0.95, 1.6))
-	# The music box starts here, in the living room, in tune. docs/prologue.md
-	# Beat 2: it is the only genuinely warm sound in the game.
+	player.look_at_point(Vector3(9.20, 0.98, 2.20))
 	AudioDirector.play_musicbox_real()
-	_say("Eleven candles. One for every year.", 4.0)
+	_say("Eleven candles.", 2.2)
 	await get_tree().create_timer(2.4).timeout
-	if state != S.LIVING:
-		return
-	state = S.EXPLORE
-	_t = 0.0
-	_prompt.text = "go back to your room — the wardrobe  [WASD]   [F] torch"
+	_say("One for every year.", 2.5)
+	await get_tree().create_timer(2.7).timeout
+	_say("One plate. One chair. Mum set the table for one.", 4.5)
+	await get_tree().create_timer(4.2).timeout
+	_busy = false
 
 
 func _process(delta: float) -> void:
@@ -503,48 +525,31 @@ func _process(delta: float) -> void:
 	if state == S.LYING and _wake_ready and Input.is_action_just_pressed("interact"):
 		_sit_up()
 
-	if state == S.CLOCK and not _clock_done:
-		_prompt.text = "[E] check the clock"
-		if Input.is_action_just_pressed("interact"):
-			_check_clock()
+	if state == S.FREE:
+		_free_process()
 
-	if state == S.LIVING and not _seen_cake:
-		_prompt.text = "the cake is in the living room  [WASD walk]"
-		if player.global_position.distance_to(Vector3(6.9, 0.0, 1.6)) < 2.4:
-			_see_cake()
-
-	if state == S.EXPLORE:
-		_prompt.text = "go back to your room — the wardrobe  [WASD]   [F] torch"
-		var near := player.global_position.distance_to(Vector3(3.0, 0.0, 0.9)) < 2.4
-		if _t > 12.0 or (_t > 4.0 and near):
-			_start_knocks()
-
-	if state == S.KNOCK:
-		if _knock_ready:
-			_prompt.text = "[E] open the wardrobe"
-			_check_wardrobe_early()
+	if state == S.KNOCK and _knock_ready:
+		_prompt.text = "open the wardrobe   [E]"
+		_check_wardrobe_early()
 
 	if state == S.TITLE:
 		_title_t += delta
-		# Never leave a player staring at what looks like an end card: if they
-		# do not press a key, Act 1 starts on its own.
-		if _title_t > 10.0:
+		if _title_t > 12.0:
 			_go_cavern()
 
-	# Safety net: if any collision gap still lets the player out of the house,
-	# put them back on the floor instead of ending the run.
 	if player.global_position.y < -2.0 and state not in [S.SELECT, S.FALL, S.TITLE]:
-		player.teleport(1.75, 0.1, 1.35, -1.9)
+		player.teleport(2.30, 0.1, 2.20, -1.9)
 		_say("...the floor is still there. You are still here.", 2.5)
-
-	# Beat 7 is handled by DialogueBox, which owns its own input while open.
-	# The prologue must not also react to E here or every press would double.
 
 	if state == S.MOM:
 		_mom_timer -= delta
 		_hud_clock.text = "FEB 30  12:00"
+		if not _mom_warned and _mom_timer < 8.0:
+			_mom_warned = true
+			_say('MUM (closer): "I\'m coming up."', 3.0)
+			AudioDirector.play_creak()
 		if _mom_timer <= 0.0:
-			_auto_push()  # they get pulled in with you either way
+			_auto_push()
 		elif Input.is_action_just_pressed("interact"):
 			_do_push()
 
@@ -557,11 +562,90 @@ func _process(delta: float) -> void:
 		_cam.v_offset = 0.0
 
 
+func _free_process() -> void:
+	if _busy:
+		return
+
+	# Returning to the bedroom after the cake is the choice that starts the
+	# midnight set piece. Nothing else in the prologue advances on a timer.
+	if _seen_cake and not _midnight_done and player.global_position.x < BED_X1:
+		_start_midnight()
+		return
+
+	# First step into the hall. A small, quiet wrongness.
+	if not _hall_seen and player.global_position.x > HALL_X0:
+		_hall_seen = true
+		AudioDirector.play_creak()
+		_say("The hall light is on. You don't remember leaving it on.", 4.0)
+
+	var p := player.global_position
+	var in_bed := p.x < BED_X1 and p.z < 4.2
+	var in_hall := p.x >= HALL_X0 and p.x < HALL_X1 and p.z < HALL_Z1
+	var in_living := p.x >= LIVE_X0 and p.z < LIVE_Z1
+	var in_kitchen := p.x >= LIVE_X0 and p.z >= KITCHEN_Z0
+	var near_clock := in_bed and p.distance_to(Vector3(2.40, 0.0, 3.45)) < 2.0
+	var near_cake := in_living and p.distance_to(Vector3(9.20, 0.0, 2.20)) < 3.2
+	var near_wardrobe := in_bed and p.distance_to(Vector3(4.05, 0.0, 1.90)) < 2.6
+	var near_mum := in_hall and p.distance_to(Vector3(5.60, 0.0, 5.55)) < 1.5
+	var near_photo := in_hall and p.distance_to(Vector3(6.24, 0.0, 1.85)) < 1.4
+	var near_mug := in_kitchen and p.distance_to(Vector3(8.55, 0.0, 7.50)) < 1.2
+
+	# Optional environmental interactions. These are the horror texture; none
+	# of them is required.
+	if near_mum and not _mum_done:
+		_prompt.text = "listen at Mum's door   [E]"
+		if Input.is_action_just_pressed("interact"):
+			_mum_done = true
+			_say("She's asleep. The light is still on underneath.", 4.0)
+		return
+	if near_photo and not _photo_done:
+		_prompt.text = "the photograph   [E]"
+		if Input.is_action_just_pressed("interact"):
+			_photo_done = true
+			_say("You don't remember this photograph.", 4.0)
+		return
+	if near_mug and not _mug_done:
+		_prompt.text = "the mug   [E]"
+		if Input.is_action_just_pressed("interact"):
+			_mug_done = true
+			_say("The tea is still warm.", 3.0)
+		return
+
+	# Required objectives, in order. The wardrobe is not offered before the
+	# clock, or the first prompt would point the player at the wrong thing.
+	if not _clock_done:
+		if near_clock:
+			_prompt.text = "look at the clock   [E]"
+			if Input.is_action_just_pressed("interact"):
+				_check_clock()
+		else:
+			_prompt.text = "look at the clock   [WASD]"
+		return
+
+	if not _seen_cake:
+		if near_cake:
+			_prompt.text = "look at the cake   [E]"
+			if Input.is_action_just_pressed("interact"):
+				_see_cake()
+		else:
+			_prompt.text = "the cake is in the living room   [WASD]"
+		return
+
+	# After the cake, the only required action is going back to bed.
+	if near_wardrobe:
+		_prompt.text = "the wardrobe   [E]"
+		if Input.is_action_just_pressed("interact") and not _wardrobe_said:
+			_wardrobe_said = true
+			_say("The door won't open. Not yet.", 3.0)
+		return
+	_prompt.text = "go back to your room   [WASD]"
+
+
 func _tick_clock_hud() -> void:
-	if state == S.MOM:
-		_hud_clock.text = "FEB 30  12:00"
-	elif state in [S.FALL, S.TITLE]:
+	if state in [S.FALL, S.TITLE]:
 		_hud_clock.text = ""
+	elif _midnight_done:
+		_hud_clock.text = "FEB 30  12:00"
 	else:
 		_hud_clock.text = "FEB 29  11:59"
 
@@ -569,42 +653,59 @@ func _tick_clock_hud() -> void:
 func _flicker(_d: float) -> void:
 	# streetlight breathes like a passing car. one light, zero cost.
 	if _streetlight != null and state not in [S.FALL, S.TITLE]:
-		_streetlight.light_energy = 0.5 + sin(Time.get_ticks_msec() * 0.0004) * 0.12
+		_streetlight.light_energy = 0.20 + sin(Time.get_ticks_msec() * 0.0004) * 0.06
 
 
 # ---------------------------------------------------------------- knocks -> door -> jumpscare -> talk
 
-func _start_knocks() -> void:
-	if _knock_done:
+func _start_midnight() -> void:
+	if _midnight_done:
 		return
+	_midnight_done = true
 	_knock_done = true
-	state = S.KNOCK
-	_knock_ready = false
-	GameState.heard_knock = true
-	Clock.set_time(11, 59)
-	# The music box stops mid-phrase, and the house has four seconds of
-	# nothing in it. That gap is the scare; docs/prologue.md Beat 4.
-	AudioDirector.stop_music()
-	AudioDirector.duck_ambience(0.6)
-	_say("", 0.1)
-	await get_tree().create_timer(4.0).timeout
-	if state != S.KNOCK:
+	state = S.RETURN
+	_prompt.text = ""
+	Clock.set_time(12, 0)
+	clock3d.text = "12:00"
+	_hud_clock.text = "FEB 30  12:00"
+	# The music box is the only warm sound in the house, and it stops.
+	AudioDirector.stop_music(0.4)
+	_house_call("set_midnight", true)
+	AudioDirector.duck_ambience(0.8)
+	await get_tree().create_timer(3.0).timeout
+	if state != S.RETURN:
 		return
-	AudioDirector.un_duck_ambience(1.2)
-	# The door is not flush. It is moving very slightly.
+	_say("12:00.", 2.0)
+	await get_tree().create_timer(2.4).timeout
+	if state != S.RETURN:
+		return
+	_say("The music box stops.", 2.6)
+	await get_tree().create_timer(2.8).timeout
+	if state != S.RETURN:
+		return
+	_say("The house is very quiet.", 3.0)
+	await get_tree().create_timer(3.0).timeout
+	if state != S.RETURN:
+		return
+	AudioDirector.un_duck_ambience(1.4)
+	# The wardrobe door is not flush. It is moving very slightly.
 	_house_call("set_wardrobe_dread", true)
 	AudioDirector.play_creak()
 	_say("...shff. shff. shff.  (from the wardrobe)", 3.0)
 	await get_tree().create_timer(3.2).timeout
-	if state != S.KNOCK:
+	if state != S.RETURN:
 		return
 	AudioDirector.play_dread()
 	AudioDirector.play_knock(3, 0.3)
 	AudioDirector.play_heartbeat()
 	_say("knock. knock. knock.   ...   knock. knock. knock.", 4.0)
+	player.look_at_point(Vector3(4.05, 1.20, 1.60))
+	await get_tree().create_timer(1.0).timeout
+	if state != S.RETURN:
+		return
+	state = S.KNOCK
 	_knock_ready = true
-	_prompt.text = "[E] open the wardrobe"
-	player.look_at_point(Vector3(3.0, 1.3, 0.9))
+	_prompt.text = "open the wardrobe   [E]"
 
 
 func _house_call(method: String, arg: Variant) -> void:
@@ -622,8 +723,9 @@ func _check_wardrobe_early() -> void:
 		var nn: String = (n as Node).name if n is Node else ""
 		if "Wardrobe" in nn or "wardrobe" in nn:
 			looking_at_door = true
-	var close := player.global_position.distance_to(Vector3(3.0, 0.0, 0.9)) < 2.4
+	var close := player.global_position.distance_to(Vector3(4.05, 0.0, 1.90)) < 2.6
 	if close and (looking_at_door or state == S.KNOCK):
+		player.look_at_point(Vector3(4.05, 1.20, 1.60))
 		_open_wardrobe()
 
 
@@ -632,13 +734,17 @@ func _open_wardrobe() -> void:
 	_prompt.text = ""
 	_house_call("set_wardrobe_dread", false)
 	AudioDirector.play_creak()
-	# swing door open, toward the east wall so it never crosses the shot
+	# swing door open, toward the east wall so it never crosses the shot.
+	# The slow swing matters: this is the first time the game shows you what
+	# is inside, and it should take a breath.
 	if _door != null:
 		var tw := create_tween()
-		tw.tween_property(_door, "rotation:y", 1.45, 0.7).set_trans(Tween.TRANS_QUAD)
-	await get_tree().create_timer(0.55).timeout
+		tw.tween_property(_door, "rotation:y", 1.42, 1.1).set_trans(Tween.TRANS_QUAD)
+	await get_tree().create_timer(1.1).timeout
+	# Let the empty wardrobe sit on screen for a beat before the reveal.
+	await get_tree().create_timer(0.7).timeout
 	_jumpscare()
-	await get_tree().create_timer(0.45).timeout
+	await get_tree().create_timer(0.5).timeout
 	_reveal_wren()
 
 
@@ -664,7 +770,7 @@ func _reveal_wren() -> void:
 	# Wren now stands in front of the wardrobe instead of inside its solid
 	# mesh, where the player could hear them but never see them.
 	# look at the face, not the chest; the hat then does not hide the eyes
-	player.look_at_point(Vector3(3.0, 0.72, 1.15))
+	player.look_at_point(Vector3(4.05, 0.72, 2.05))
 	_prompt.text = ""
 	_run_node("start")
 
@@ -681,7 +787,9 @@ func _reveal_wren() -> void:
 const _DLG := {
 	"start": {
 		"speaker": "WREN",
-		"lines": ["It's my birthday too.", "It's the 30th of February."],
+		"lines": ["It's my birthday too.", "It's the 30th of February.",
+			"You're eleven tomorrow. I'm eleven too.",
+			"You live here. I've been waiting for you to wake up."],
 		"prompt": "",
 		"options": ["There's no 30th of February.", "What do you mean?",
 			"Are you in my cupboard?", "Are you OK?"],
@@ -734,7 +842,8 @@ const _DLG := {
 	},
 	"cupboard": {
 		"speaker": "WREN",
-		"lines": ["It's warm in here.", "Nobody looks in the cupboard."],
+		"lines": ["It's warm in here.", "The door was open a crack.",
+			"Nobody looks in the cupboard."],
 		"prompt": "",
 		"options": ["You have a bed.", "Are you OK?"],
 		"next": ["bed", "ok"],
@@ -838,9 +947,10 @@ func _start_mom() -> void:
 	AudioDirector.play_lock()
 	AudioDirector.play_musicbox_30th()
 	AudioDirector.raise_heartbeat(-9.0, 2.0)
-	_say('MUM (downstairs): "Is everything alright? I thought I heard something."', 4.0)
-	_prompt.text = "[E] PUSH THEM IN — hide them!  (4 seconds)"
-	_mom_timer = 6.0
+	_say('MUM (downstairs): "Is everything alright? I thought I heard something."', 4.5)
+	_prompt.text = "[E] hide them in the wardrobe"
+	_mom_timer = 15.0
+	_mom_warned = false
 	Clock.roll_to_30th()
 
 
@@ -873,11 +983,11 @@ func _start_fall() -> void:
 	_fade_to(0.0, 0.2)
 	# camera dives into the wardrobe: no cut, it goes in with them.
 	var tw := create_tween().set_parallel(true)
-	tw.tween_property(_cam, "fov", 95.0, 3.2).set_trans(Tween.TRANS_QUAD)
-	tw.tween_property(player, "global_position", Vector3(3.0, 1.0, -4.0), 3.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	player.look_at_point(Vector3(3.0, 0.8, -10.0))
+	tw.tween_property(_cam, "fov", 95.0, 3.6).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(player, "global_position", Vector3(4.05, 1.0, -3.0), 3.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	player.look_at_point(Vector3(4.05, 0.8, -8.0))
 	_shake = 3.0
-	await get_tree().create_timer(3.4).timeout
+	await get_tree().create_timer(3.8).timeout
 	_shake = 0.0
 	_fade_to(1.0, 1.2)
 	await get_tree().create_timer(1.4).timeout
