@@ -34,6 +34,7 @@ var _title_t := 0.0
 var _going := false
 var _mouse_free := true
 var _busy := false
+var _input_guard := 0.0
 var _hall_seen := false
 var _mum_done := false
 var _photo_done := false
@@ -413,7 +414,10 @@ func _on_pick(g: String) -> void:
 	_mouse_free = false
 	_select_title.visible = false
 	_select_sub.visible = false
+	# Deferred as well as immediate: if the button's release event resets the
+	# mouse mode, the deferred call wins and the camera works from frame one.
 	player.capture_mouse()
+	player.call_deferred("capture_mouse")
 	for c in _choice_box.get_children():
 		c.queue_free()
 	_choice_box.visible = false
@@ -522,6 +526,17 @@ func _process(delta: float) -> void:
 	_tick_clock_hud()
 	_flicker(delta)
 
+	# Keep the mouse captured through every playable state. If the game loses
+	# the cursor (alt-tab, a menu that closed oddly, a click on the window),
+	# the camera must not silently stop turning. Paused / choosing / select /
+	# title states are excluded so the cursor can be used there.
+	if _should_hold_mouse() and DisplayServer.window_is_focused() \
+			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		player.capture_mouse()
+
+	if _input_guard > 0.0:
+		_input_guard -= delta
+
 	if state == S.LYING and _wake_ready and Input.is_action_just_pressed("interact"):
 		_sit_up()
 
@@ -534,7 +549,9 @@ func _process(delta: float) -> void:
 
 	if state == S.TITLE:
 		_title_t += delta
-		if _title_t > 12.0:
+		# A long fallback, not a race. The player can sit on the card and read
+		# it; ENTER continues whenever they are ready.
+		if _title_t > 30.0:
 			_go_cavern()
 
 	if player.global_position.y < -2.0 and state not in [S.SELECT, S.FALL, S.TITLE]:
@@ -550,7 +567,7 @@ func _process(delta: float) -> void:
 			AudioDirector.play_creak()
 		if _mom_timer <= 0.0:
 			_auto_push()
-		elif Input.is_action_just_pressed("interact"):
+		elif _input_guard <= 0.0 and Input.is_action_just_pressed("interact"):
 			_do_push()
 
 	if _shake > 0.0:
@@ -565,7 +582,6 @@ func _process(delta: float) -> void:
 func _free_process() -> void:
 	if _busy:
 		return
-
 	# Returning to the bedroom after the cake is the choice that starts the
 	# midnight set piece. Nothing else in the prologue advances on a timer.
 	if _seen_cake and not _midnight_done and player.global_position.x < BED_X1:
@@ -639,6 +655,16 @@ func _free_process() -> void:
 			_say("The door won't open. Not yet.", 3.0)
 		return
 	_prompt.text = "go back to your room   [WASD]"
+
+
+func _should_hold_mouse() -> bool:
+	if state in [S.SELECT, S.TITLE]:
+		return false
+	if _pause != null and _pause.is_open():
+		return false
+	if _dlg != null and _dlg.is_choosing():
+		return false
+	return true
 
 
 func _tick_clock_hud() -> void:
@@ -940,6 +966,9 @@ func validate_dialogue_tree() -> Array:
 
 func _start_mom() -> void:
 	state = S.MOM
+	# The E that ended the conversation must not also push Wren in. Give the
+	# mother's line a beat; the player needs a second press.
+	_input_guard = 1.2
 	# The warm house goes out. Only the streetlight and the line under her
 	# door are left, and the music box is flat now. docs/prologue.md Beat 5.
 	_house_call("set_midnight", true)
@@ -1047,8 +1076,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_tree().reload_current_scene()
 			KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_E, KEY_N:
 				_go_cavern()
-	elif event is InputEventMouseButton and event.is_pressed():
-		_go_cavern()
+	# No click-to-continue at the title: the cursor is visible there, and a
+	# click meant only to focus the window should not skip the chapter card.
 
 
 func _notification(what: int) -> void:

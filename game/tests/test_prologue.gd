@@ -139,6 +139,20 @@ func _ready() -> void:
 	_check("title_act1", (pro.get("_title_sub") as Label).text.contains("ACT I"))
 	_check("title_continue_prompt", (pro.get("_title_prompt") as Label).text.contains("ENTER"))
 
+	# The E that ends the conversation must not also push Wren in.
+	pro.call("_start_mom")
+	await _wait(0.1)
+	Input.action_press("interact")
+	await _wait(0.15)
+	Input.action_release("interact")
+	await _wait(0.2)
+	_check("push_guard_blocks_same_press", not GameState.pushed)
+	await _wait(1.4)
+	Input.action_press("interact")
+	await _wait(0.2)
+	Input.action_release("interact")
+	_check("push_after_guard", GameState.pushed)
+
 	if _fails == 0:
 		print("SMOKE PASS (0 fails)")
 	else:
