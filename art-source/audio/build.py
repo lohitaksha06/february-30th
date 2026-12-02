@@ -613,6 +613,69 @@ def heartbeat(seconds=8.0, bpm=60.0, seed=113):
 
 # ---------------------------------------------------------------- main
 
+def player_step(seed=171):
+    """One footstep on a wooden floor. Played from the controller."""
+    ir = hallway_ir(0.6, seed=seed)
+    step = noise(0.11, 1.0, seed=seed)
+    step = one_pole_lowpass(step, 1200)
+    step = resonance(step, 190, q=1.2)
+    step = [s * e for s, e in zip(step, envelope(len(step), 0.001, 0.08, 5.0))]
+    step = convolve(step, ir)
+    return fade(normalise(step, 0.5), in_s=0.001, out_s=0.12)
+
+
+def clock_tick(seed=151):
+    """A single digital-clock tick when the child checks the time."""
+    out = blank(0.35)
+    click = noise(0.04, 1.0, seed=seed)
+    click = one_pole_highpass(click, 1800)
+    click = [s * e for s, e in zip(click, envelope(len(click), 0.001, 0.035, 5.0))]
+    mix(out, click, 0.0, 0.6)
+    beep = sine(1760.0, 0.035, 0.12)
+    beep = [s * e for s, e in zip(beep, envelope(len(beep), 0.001, 0.03, 4.0))]
+    mix(out, beep, 0.0, 0.5)
+    return fade(normalise(out, 0.5), in_s=0.001, out_s=0.05)
+
+
+def clock_chime(seconds=4.0, seed=157):
+    """Midnight. Three low notes, not a celebration.
+
+    The music box stops and this is what is left: a clock that has run out
+    of the 29th.
+    """
+    out = blank(seconds)
+    for i, f in enumerate((392.0, 329.63, 261.63)):
+        note = celesta(f, 1.6, amp=0.5, detune=0.3)
+        note = one_pole_lowpass(note, 1800)
+        mix(out, note, i * 0.55, 0.8 - i * 0.1)
+    out = convolve(out, hallway_ir(1.4, seed=seed))
+    return fade(normalise(out, 0.65), in_s=0.01, out_s=0.8)
+
+
+def wardrobe_rustle(seconds=3.2, seed=163):
+    """Cloth and wood shifting inside the wardrobe. Beat 4, before the knocks."""
+    out = blank(seconds)
+    cloth = noise(seconds, 1.0, seed=seed)
+    cloth = one_pole_lowpass(cloth, 1400)
+    for i in range(len(cloth)):
+        t = i / SR
+        env = 0.0
+        for at in (0.15, 1.05, 1.9, 2.6):
+            d = t - at
+            if d >= 0.0:
+                env = max(env, math.exp(-d * 2.2))
+        cloth[i] *= env
+    mix(out, cloth, 0.0, 0.45)
+    for k, at in enumerate((0.4, 1.4, 2.3)):
+        body = noise(0.18, 1.0, seed=seed + k)
+        body = one_pole_lowpass(body, 700)
+        body = resonance(body, 120 + k * 30, q=1.4)
+        body = [s * e for s, e in zip(body, envelope(len(body), 0.002, 0.14, 3.0))]
+        mix(out, body, at, 0.35)
+    out = convolve(out, hallway_ir(1.2, seed=seed + 1))
+    return fade(normalise(out, 0.6), in_s=0.01, out_s=0.3)
+
+
 CUES = [
     ('music_box_realmotif', lambda: music_box(0.0, 1.0, seed=3)),
     ('music_box_30th', lambda: music_box(-1.0, 1.0, seed=3)),
@@ -628,6 +691,10 @@ CUES = [
     ('wardrobe_creak', lambda: wardrobe_creak()),
     ('dread_rise', lambda: dread_rise()),
     ('heartbeat', lambda: heartbeat()),
+    ('player_step', lambda: player_step()),
+    ('clock_tick', lambda: clock_tick()),
+    ('clock_chime', lambda: clock_chime()),
+    ('wardrobe_rustle', lambda: wardrobe_rustle()),
 ]
 
 

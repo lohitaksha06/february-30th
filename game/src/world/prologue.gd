@@ -49,6 +49,8 @@ var _ui: CanvasLayer
 var _fade: ColorRect
 var _sub: Label
 var _prompt: Label
+var _look_hint: Label
+var _look_hint_t := 0.0
 var _hud_clock: Label
 var _flash: ColorRect
 var _title: CenterContainer
@@ -82,6 +84,13 @@ func _ready() -> void:
 	_find_streetlight()
 	_build_ui()
 	_build_tunnel()
+	# In the browser the right-click menu would interrupt right-drag look.
+	if OS.has_feature("web"):
+		var js := Engine.get_singleton("JavaScriptBridge")
+		if js != null:
+			js.call("eval",
+				"document.addEventListener('contextmenu', function(e){e.preventDefault();}, false);",
+				true)
 	_start_select()
 
 
@@ -193,6 +202,23 @@ func _build_ui() -> void:
 	_prompt.size = Vector2(300, 18)
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_ui.add_child(_prompt)
+
+	# Web fallback: pointer lock can be refused inside an itch iframe. The
+	# camera still turns with right-drag; this tells the player so.
+	_look_hint = Label.new()
+	_look_hint.name = "LookHint"
+	_look_hint.text = "RIGHT-DRAG TO LOOK"
+	_look_hint.add_theme_font_size_override("font_size", 5)
+	_look_hint.add_theme_color_override("font_color", Color(0.82, 0.84, 0.90, 0.85))
+	_look_hint.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	_look_hint.add_theme_constant_override("shadow_offset_x", 1)
+	_look_hint.add_theme_constant_override("shadow_offset_y", 1)
+	_look_hint.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_look_hint.position = Vector2(-124, 4)
+	_look_hint.size = Vector2(120, 12)
+	_look_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_look_hint.visible = false
+	_ui.add_child(_look_hint)
 
 	# crosshair dot
 	var dot := ColorRect.new()
@@ -477,6 +503,8 @@ func _sit_up() -> void:
 	player.look_at_point(clock3d.global_position)
 	await get_tree().create_timer(0.7).timeout
 	player.can_move = true
+	if OS.has_feature("web"):
+		_look_hint_t = 8.0
 	state = S.FREE
 	_prompt.text = "look at the clock   [WASD]"
 	_say("Eleven years old tomorrow.", 4.0)
@@ -490,6 +518,7 @@ func _check_clock() -> void:
 	_busy = true
 	_clock_done = true
 	_prompt.text = ""
+	AudioDirector.play_clock_tick()
 	player.look_at_point(clock3d.global_position)
 	Clock.set_time(11, 59)
 	clock3d.text = "11:59"
@@ -512,12 +541,8 @@ func _see_cake() -> void:
 	_prompt.text = ""
 	player.look_at_point(Vector3(9.20, 0.98, 2.20))
 	AudioDirector.play_musicbox_real()
-	_say("Eleven candles.", 2.2)
-	await get_tree().create_timer(2.4).timeout
-	_say("One for every year.", 2.5)
-	await get_tree().create_timer(2.7).timeout
-	_say("One plate. One chair. Mum set the table for one.", 4.5)
-	await get_tree().create_timer(4.2).timeout
+	_say("Eleven candles.", 3.0)
+	await get_tree().create_timer(3.2).timeout
 	_busy = false
 
 
@@ -536,6 +561,12 @@ func _process(delta: float) -> void:
 
 	if _input_guard > 0.0:
 		_input_guard -= delta
+
+	if _look_hint != null:
+		if _look_hint_t > 0.0:
+			_look_hint_t -= delta
+		_look_hint.visible = _should_hold_mouse() \
+			and (_look_hint_t > 0.0 or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED)
 
 	if state == S.LYING and _wake_ready and Input.is_action_just_pressed("interact"):
 		_sit_up()
@@ -696,37 +727,26 @@ func _start_midnight() -> void:
 	_hud_clock.text = "FEB 30  12:00"
 	# The music box is the only warm sound in the house, and it stops.
 	AudioDirector.stop_music(0.4)
+	# 12:00. The clock chimes; the HUD and the clock face change visually.
+	AudioDirector.play_clock_chime()
 	_house_call("set_midnight", true)
 	AudioDirector.duck_ambience(0.8)
-	await get_tree().create_timer(3.0).timeout
-	if state != S.RETURN:
-		return
-	_say("12:00.", 2.0)
-	await get_tree().create_timer(2.4).timeout
-	if state != S.RETURN:
-		return
-	_say("The music box stops.", 2.6)
-	await get_tree().create_timer(2.8).timeout
-	if state != S.RETURN:
-		return
-	_say("The house is very quiet.", 3.0)
-	await get_tree().create_timer(3.0).timeout
+	await get_tree().create_timer(4.0).timeout
 	if state != S.RETURN:
 		return
 	AudioDirector.un_duck_ambience(1.4)
 	# The wardrobe door is not flush. It is moving very slightly.
 	_house_call("set_wardrobe_dread", true)
 	AudioDirector.play_creak()
-	_say("...shff. shff. shff.  (from the wardrobe)", 3.0)
-	await get_tree().create_timer(3.2).timeout
+	AudioDirector.play_rustle()
+	await get_tree().create_timer(3.4).timeout
 	if state != S.RETURN:
 		return
 	AudioDirector.play_dread()
 	AudioDirector.play_knock(3, 0.3)
 	AudioDirector.play_heartbeat()
-	_say("knock. knock. knock.   ...   knock. knock. knock.", 4.0)
 	player.look_at_point(Vector3(4.05, 1.20, 1.60))
-	await get_tree().create_timer(1.0).timeout
+	await get_tree().create_timer(1.4).timeout
 	if state != S.RETURN:
 		return
 	state = S.KNOCK

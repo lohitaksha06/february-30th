@@ -23,6 +23,10 @@ var _creak: AudioStreamPlayer
 var _dread: AudioStreamPlayer
 var _cheer: AudioStreamPlayer
 var _heart: AudioStreamPlayer
+var _tick: AudioStreamPlayer
+var _chime: AudioStreamPlayer
+var _rustle: AudioStreamPlayer
+var _step: AudioStreamPlayer
 
 var _music_tw: Tween
 var _amb_tw: Tween
@@ -41,6 +45,10 @@ func _ready() -> void:
 	_dread = _mk("Dread")
 	_cheer = _mk("Cheer")
 	_heart = _mk("Heart")
+	_tick = _mk("Tick")
+	_chime = _mk("Chime")
+	_rustle = _mk("Rustle")
+	_step = _mk("Step")
 	_music.volume_db = -8.0
 	_knock.volume_db = -2.0
 	_chase.volume_db = -4.0
@@ -49,6 +57,10 @@ func _ready() -> void:
 	_dread.volume_db = -10.0
 	_cheer.volume_db = -16.0
 	_heart.volume_db = -60.0
+	_tick.volume_db = -10.0
+	_chime.volume_db = -7.0
+	_rustle.volume_db = -6.0
+	_step.volume_db = -10.0
 
 
 func _mk(n: String) -> AudioStreamPlayer:
@@ -196,6 +208,46 @@ func stop_heartbeat(fade := 2.0) -> void:
 	_heart_tw = create_tween()
 	_heart_tw.tween_property(_heart, "volume_db", -60.0, fade)
 	_heart_tw.tween_callback(_heart.stop)
+
+
+## A single footstep. The player calls this while walking.
+func play_step() -> void:
+	var s := _load("res://assets/audio/player_step.wav")
+	if s == null:
+		return
+	_step.stream = s
+	_step.pitch_scale = 0.92 + randf() * 0.16
+	_step.play()
+
+
+## The digital clock when the child checks the time.
+func play_clock_tick() -> void:
+	var s := _load("res://assets/audio/clock_tick.wav")
+	if s == null:
+		return
+	_tick.stream = s
+	_tick.pitch_scale = 1.0
+	_tick.play()
+
+
+## Midnight. The music box has just stopped.
+func play_clock_chime() -> void:
+	var s := _load("res://assets/audio/clock_chime.wav")
+	if s == null:
+		return
+	_chime.stream = s
+	_chime.pitch_scale = 1.0
+	_chime.play()
+
+
+## Cloth and wood moving behind the wardrobe door.
+func play_rustle() -> void:
+	var s := _load("res://assets/audio/wardrobe_rustle.wav")
+	if s == null:
+		return
+	_rustle.stream = s
+	_rustle.pitch_scale = 0.98
+	_rustle.play()
 
 
 func play_musicbox_30th() -> void:

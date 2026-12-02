@@ -52,6 +52,8 @@ var _pitch := 0.0
 var _crouch_t := 0.0      ## 0 = standing, 1 = fully crouched. Smoothed.
 var _vel_y := 0.0
 var _noise_accum := 0.0
+var _step_t := 0.0
+var _right_drag := false
 
 
 func _ready() -> void:
@@ -81,24 +83,32 @@ func _unhandled_input(event: InputEvent) -> void:
 		flash.visible = flashlight_on
 		return
 
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		var sens := MOUSE_SENS * clampf(GameState.mouse_sensitivity, 0.2, 5.0)
-		if _crouch_t > 0.5:
-			sens *= CROUCH_SENS_MULT
-		rotate_y(-event.relative.x * sens)
-		_pitch = clampf(_pitch - event.relative.y * sens, -1.45, 1.45)
-		head.rotation.x = _pitch
+	# Right-drag look. Pointer lock fails inside some browser embeds, so the
+	# camera must still turn when the cursor is visible. This also gives the
+	# player an explicit way to adjust the angle without locking the mouse.
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
+		_right_drag = event.pressed
+		get_viewport().set_input_as_handled()
+		return
+
+	if event is InputEventMouseMotion \
+			and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or _right_drag):
+		_look(event.relative)
 
 	# Touch look: drag anywhere on the right half of the screen.
 	elif event is InputEventScreenDrag:
 		var half := get_viewport().get_visible_rect().size.x * 0.5
 		if event.position.x > half:
-			var sens := MOUSE_SENS * 1.6 * clampf(GameState.mouse_sensitivity, 0.2, 5.0)
-			if _crouch_t > 0.5:
-				sens *= CROUCH_SENS_MULT
-			rotate_y(-event.relative.x * sens)
-			_pitch = clampf(_pitch - event.relative.y * sens, -1.45, 1.45)
-			head.rotation.x = _pitch
+			_look(event.relative * 1.6)
+
+
+func _look(rel: Vector2) -> void:
+	var sens := MOUSE_SENS * clampf(GameState.mouse_sensitivity, 0.2, 5.0)
+	if _crouch_t > 0.5:
+		sens *= CROUCH_SENS_MULT
+	rotate_y(-rel.x * sens)
+	_pitch = clampf(_pitch - rel.y * sens, -1.45, 1.45)
+	head.rotation.x = _pitch
 
 
 func _physics_process(delta: float) -> void:
@@ -172,6 +182,26 @@ func _physics_process(delta: float) -> void:
 
 	_flashlight()
 	_emit_noise(delta)
+	_footsteps(delta)
+
+	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+		_right_drag = false
+
+
+func _footsteps(delta: float) -> void:
+	if not is_on_floor() or not can_move or velocity.length() < 0.2:
+		_step_t = 0.0
+		return
+	_step_t += delta
+	var interval := 0.46
+	match InputSetup.current_state():
+		InputSetup.MoveState.SPRINT:
+			interval = 0.31
+		InputSetup.MoveState.CROUCH:
+			interval = 0.72
+	if _step_t >= interval:
+		_step_t = 0.0
+		AudioDirector.play_step()
 
 
 func _flashlight() -> void:
