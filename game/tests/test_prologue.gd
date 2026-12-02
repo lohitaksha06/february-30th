@@ -21,6 +21,16 @@ func _wait(sec: float) -> void:
 	await get_tree().create_timer(sec).timeout
 
 
+## Feed a real E key event. Input.action_press() sets is_action_pressed but
+## not is_action_just_pressed, so it cannot exercise the push guard.
+func _key(pressed: bool) -> void:
+	var ev := InputEventKey.new()
+	ev.physical_keycode = KEY_E
+	ev.keycode = KEY_E
+	ev.pressed = pressed
+	Input.parse_input_event(ev)
+
+
 func _ready() -> void:
 	var pro: Node3D = load("res://scenes/prologue.tscn").instantiate() as Node3D
 	get_tree().root.add_child.call_deferred(pro)
@@ -139,18 +149,21 @@ func _ready() -> void:
 	_check("title_act1", (pro.get("_title_sub") as Label).text.contains("ACT I"))
 	_check("title_continue_prompt", (pro.get("_title_prompt") as Label).text.contains("ENTER"))
 
-	# The E that ends the conversation must not also push Wren in.
+	# The E that ends the conversation must not also push Wren in. Close the
+	# dialogue box first: in the real flow _start_mom only runs after it ends.
+	var dlg_end: Node = pro.get("_dlg")
+	dlg_end.call("close")
+	await _wait(0.1)
 	pro.call("_start_mom")
 	await _wait(0.1)
-	Input.action_press("interact")
-	await _wait(0.15)
-	Input.action_release("interact")
+	_key(true)
 	await _wait(0.2)
+	_key(false)
 	_check("push_guard_blocks_same_press", not GameState.pushed)
 	await _wait(1.4)
-	Input.action_press("interact")
+	_key(true)
 	await _wait(0.2)
-	Input.action_release("interact")
+	_key(false)
 	_check("push_after_guard", GameState.pushed)
 
 	if _fails == 0:
