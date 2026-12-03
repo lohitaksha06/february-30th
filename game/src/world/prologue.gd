@@ -255,7 +255,7 @@ func _build_ui() -> void:
 	# choice buttons (boy / girl)
 	_choice_box = VBoxContainer.new()
 	_choice_box.set_anchors_preset(Control.PRESET_CENTER)
-	_choice_box.position = Vector2(-45, -32)
+	_choice_box.position = Vector2(-45, -26)
 	_choice_box.add_theme_constant_override("separation", 6)
 	_ui.add_child(_choice_box)
 
@@ -281,7 +281,7 @@ func _build_ui() -> void:
 	_select_sub.add_theme_font_size_override("font_size", 6)
 	_select_sub.add_theme_color_override("font_color", Color(0.66, 0.68, 0.72))
 	_select_sub.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_select_sub.position = Vector2(-150, 38)
+	_select_sub.position = Vector2(-150, 48)
 	_select_sub.size = Vector2(300, 12)
 	_select_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_ui.add_child(_select_sub)
