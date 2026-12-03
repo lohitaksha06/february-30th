@@ -19,7 +19,9 @@ signal crossed_midnight
 
 const EYE_STAND := 1.62
 const EYE_CROUCH := 0.95
-const MOUSE_SENS := 0.0022
+const MOUSE_SENS := 0.0032
+const EDGE_LOOK_RATE := 2.4
+const EDGE_DEADZONE := 0.16
 ## Look sensitivity while crouched drops 40%. docs/tech-stack.md §8.3 rule 3.
 const CROUCH_SENS_MULT := 0.6
 const WALK_SPEED := 2.2
@@ -29,6 +31,10 @@ const GRAVITY := 9.8
 const JUMP_VELOCITY := 4.2
 
 var can_move := true
+
+## Look is disabled during authored camera moves (sit-up, fall) so the mouse
+## cannot fight the animation. It is enabled in every playable state.
+var look_enabled := true
 
 ## The torch. It is the only shadow-casting light in the game, which is the
 ## one exception docs/art-direction.md §7 allows. Starting it off means the
@@ -60,10 +66,10 @@ func _ready() -> void:
 	cam.fov = 70.0
 	cam.near = 0.05
 	cam.far = 40.0
-	flash.spot_range = 7.0
-	flash.spot_angle = 34.0
-	flash.spot_attenuation = 1.6
-	flash.light_energy = 1.45
+	flash.spot_range = 10.0
+	flash.spot_angle = 36.0
+	flash.spot_attenuation = 1.3
+	flash.light_energy = 2.2
 	# The single permitted shadow map. It is what turns boxes into rooms:
 	# without it a torch is just a bright decal on a flat wall.
 	flash.shadow_enabled = true
@@ -74,7 +80,10 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-func _unhandled_input(event: InputEvent) -> void:
+func _input(event: InputEvent) -> void:
+	if not look_enabled:
+		return
+
 	# The prologue hands the torch over after you get out of bed. Toggle is a
 	# deliberate change from the held verb in other levels: a dark house with
 	# one hand on the keyboard is not a place to ask the player to hold F.
@@ -183,9 +192,35 @@ func _physics_process(delta: float) -> void:
 	_flashlight()
 	_emit_noise(delta)
 	_footsteps(delta)
+	_edge_look(delta)
 
 	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
 		_right_drag = false
+
+
+## Web fallback for iframes that refuse pointer lock: when the cursor is near
+## the edge of the viewport, the camera keeps turning at a steady rate. This
+## removes the "drag until you hit the window edge" stiffness.
+func _edge_look(delta: float) -> void:
+	if not OS.has_feature("web") or not look_enabled:
+		return
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		return
+	var vp := get_viewport().get_visible_rect().size
+	if vp.x <= 0.0 or vp.y <= 0.0:
+		return
+	var n := (get_viewport().get_mouse_position() / vp - Vector2(0.5, 0.5)) * 2.0
+	var x := 0.0
+	if absf(n.x) > EDGE_DEADZONE:
+		x = signf(n.x) * (absf(n.x) - EDGE_DEADZONE) / (1.0 - EDGE_DEADZONE)
+	var y := 0.0
+	if absf(n.y) > EDGE_DEADZONE:
+		y = signf(n.y) * (absf(n.y) - EDGE_DEADZONE) / (1.0 - EDGE_DEADZONE)
+	if x != 0.0:
+		rotate_y(-x * EDGE_LOOK_RATE * delta)
+	if y != 0.0:
+		_pitch = clampf(_pitch - y * EDGE_LOOK_RATE * 0.8 * delta, -1.45, 1.45)
+		head.rotation.x = _pitch
 
 
 func _footsteps(delta: float) -> void:
@@ -260,6 +295,12 @@ func look_at_point(p: Vector3) -> void:
 func set_pitch(p: float) -> void:
 	_pitch = clampf(p, -1.45, 1.45)
 	head.rotation.x = _pitch
+
+
+func set_look_enabled(v: bool) -> void:
+	look_enabled = v
+	if not v:
+		_right_drag = false
 
 
 func release_mouse() -> void:

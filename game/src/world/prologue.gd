@@ -12,13 +12,15 @@ extends Node3D
 enum S { SELECT, LYING, SITUP, FREE, RETURN, KNOCK, DOOR_OPEN, TALK, MOM, FALL, TITLE }
 
 ## Mirrors of the house layout, used only for trigger radii.
-const BED_X1 := 4.8
-const HALL_X0 := 4.8
-const HALL_X1 := 6.4
-const HALL_Z1 := 5.8
-const LIVE_X0 := 6.4
-const LIVE_Z1 := 5.4
-const KITCHEN_Z0 := 5.4
+## The House node is scaled 1.4x in the scene, so these are source values * 1.4.
+const BED_X1 := 6.72
+const BED_Z1 := 5.88
+const HALL_X0 := 6.72
+const HALL_X1 := 8.96
+const HALL_Z1 := 8.12
+const LIVE_X0 := 8.96
+const LIVE_Z1 := 7.56
+const KITCHEN_Z0 := 7.56
 
 var state: int = S.SELECT
 var _t := 0.0
@@ -124,7 +126,7 @@ func _build_tunnel() -> void:
 	_tunnel.name = "FallTunnel"
 	_tunnel.visible = false
 	# Wardrobe back is at approx (3.0, *, 0.2). Tunnel extends -Z behind it.
-	_tunnel.position = Vector3(4.05, 1.4, 1.6)
+	_tunnel.position = Vector3(5.67, 1.96, 2.24)
 	add_child(_tunnel)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.03, 0.02, 0.03)
@@ -207,7 +209,7 @@ func _build_ui() -> void:
 	# camera still turns with right-drag; this tells the player so.
 	_look_hint = Label.new()
 	_look_hint.name = "LookHint"
-	_look_hint.text = "RIGHT-DRAG TO LOOK"
+	_look_hint.text = "RIGHT-DRAG OR EDGE TO LOOK"
 	_look_hint.add_theme_font_size_override("font_size", 5)
 	_look_hint.add_theme_color_override("font_color", Color(0.82, 0.84, 0.90, 0.85))
 	_look_hint.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
@@ -367,6 +369,7 @@ func _fade_to(alpha: float, dur := 1.0) -> void:
 func _start_select() -> void:
 	state = S.SELECT
 	player.can_move = false
+	player.set_look_enabled(false)
 	# The buttons need a cursor. Nothing used to switch the mouse back on
 	# after this screen, so mouse-look was dead for the whole prologue.
 	_mouse_free = true
@@ -453,7 +456,8 @@ func _on_pick(g: String) -> void:
 func _start_lying() -> void:
 	state = S.LYING
 	player.set_physics_process(false)
-	player.teleport(1.10, -0.55, 3.70, 0.0)
+	player.set_look_enabled(true)
+	player.teleport(1.54, -0.55, 5.18, 0.0)
 	player.can_move = false
 	player.set_pitch(0.62)
 	_wake_ready = false
@@ -485,7 +489,7 @@ func _sit_up() -> void:
 	_prompt.text = ""
 	GameState.sat_up = true
 	player.can_move = false
-	player.set_process_unhandled_input(false)
+	player.set_look_enabled(false)
 	var head := player.get_node("Head") as Node3D
 	var tw := create_tween()
 	tw.tween_property(head, "rotation:x", 0.0, 1.6).set_trans(Tween.TRANS_SINE)
@@ -495,9 +499,9 @@ func _sit_up() -> void:
 	await get_tree().create_timer(0.55).timeout
 	# Stand at the foot of the bed, dead centre of the doorway (z = 2.2), so
 	# walking east does not clip the door jamb. This was the "can't walk" bug.
-	player.teleport(2.30, 0.1, 2.20, -1.9)
+	player.teleport(3.22, 0.1, 3.08, -1.9)
 	player.set_physics_process(true)
-	player.set_process_unhandled_input(true)
+	player.set_look_enabled(true)
 	_fade_to(0.0, 0.9)
 	player.set_flashlight(true)
 	player.look_at_point(clock3d.global_position)
@@ -513,7 +517,7 @@ func _sit_up() -> void:
 func _check_clock() -> void:
 	if state != S.FREE or _clock_done or _busy:
 		return
-	if player.global_position.distance_to(Vector3(2.40, 0.0, 3.45)) > 2.0:
+	if player.global_position.distance_to(Vector3(3.36, 0.0, 4.83)) > 2.0:
 		return
 	_busy = true
 	_clock_done = true
@@ -534,12 +538,12 @@ func _check_clock() -> void:
 func _see_cake() -> void:
 	if state != S.FREE or _seen_cake or _busy:
 		return
-	if player.global_position.distance_to(Vector3(9.20, 0.0, 2.20)) > 3.2:
+	if player.global_position.distance_to(Vector3(12.88, 0.0, 3.08)) > 3.2:
 		return
 	_busy = true
 	_seen_cake = true
 	_prompt.text = ""
-	player.look_at_point(Vector3(9.20, 0.98, 2.20))
+	player.look_at_point(Vector3(12.88, 1.372, 3.08))
 	AudioDirector.play_musicbox_real()
 	_say("Eleven candles.", 3.0)
 	await get_tree().create_timer(3.2).timeout
@@ -586,7 +590,7 @@ func _process(delta: float) -> void:
 			_go_cavern()
 
 	if player.global_position.y < -2.0 and state not in [S.SELECT, S.FALL, S.TITLE]:
-		player.teleport(2.30, 0.1, 2.20, -1.9)
+		player.teleport(3.22, 0.1, 3.08, -1.9)
 		_say("...the floor is still there. You are still here.", 2.5)
 
 	if state == S.MOM:
@@ -626,16 +630,16 @@ func _free_process() -> void:
 		_say("The hall light is on. You don't remember leaving it on.", 4.0)
 
 	var p := player.global_position
-	var in_bed := p.x < BED_X1 and p.z < 4.2
+	var in_bed := p.x < BED_X1 and p.z < BED_Z1
 	var in_hall := p.x >= HALL_X0 and p.x < HALL_X1 and p.z < HALL_Z1
 	var in_living := p.x >= LIVE_X0 and p.z < LIVE_Z1
 	var in_kitchen := p.x >= LIVE_X0 and p.z >= KITCHEN_Z0
-	var near_clock := in_bed and p.distance_to(Vector3(2.40, 0.0, 3.45)) < 2.0
-	var near_cake := in_living and p.distance_to(Vector3(9.20, 0.0, 2.20)) < 3.2
-	var near_wardrobe := in_bed and p.distance_to(Vector3(4.05, 0.0, 1.90)) < 2.6
-	var near_mum := in_hall and p.distance_to(Vector3(5.60, 0.0, 5.55)) < 1.5
-	var near_photo := in_hall and p.distance_to(Vector3(6.24, 0.0, 1.85)) < 1.4
-	var near_mug := in_kitchen and p.distance_to(Vector3(8.55, 0.0, 7.50)) < 1.2
+	var near_clock := in_bed and p.distance_to(Vector3(3.36, 0.0, 4.83)) < 2.0
+	var near_cake := in_living and p.distance_to(Vector3(12.88, 0.0, 3.08)) < 3.2
+	var near_wardrobe := in_bed and p.distance_to(Vector3(5.67, 0.0, 2.66)) < 2.6
+	var near_mum := in_hall and p.distance_to(Vector3(7.84, 0.0, 7.77)) < 1.5
+	var near_photo := in_hall and p.distance_to(Vector3(8.736, 0.0, 2.59)) < 1.4
+	var near_mug := in_kitchen and p.distance_to(Vector3(11.97, 0.0, 10.5)) < 1.2
 
 	# Optional environmental interactions. These are the horror texture; none
 	# of them is required.
@@ -745,7 +749,7 @@ func _start_midnight() -> void:
 	AudioDirector.play_dread()
 	AudioDirector.play_knock(3, 0.3)
 	AudioDirector.play_heartbeat()
-	player.look_at_point(Vector3(4.05, 1.20, 1.60))
+	player.look_at_point(Vector3(5.67, 1.68, 2.24))
 	await get_tree().create_timer(1.4).timeout
 	if state != S.RETURN:
 		return
@@ -769,9 +773,9 @@ func _check_wardrobe_early() -> void:
 		var nn: String = (n as Node).name if n is Node else ""
 		if "Wardrobe" in nn or "wardrobe" in nn:
 			looking_at_door = true
-	var close := player.global_position.distance_to(Vector3(4.05, 0.0, 1.90)) < 2.6
+	var close := player.global_position.distance_to(Vector3(5.67, 0.0, 2.66)) < 2.6
 	if close and (looking_at_door or state == S.KNOCK):
-		player.look_at_point(Vector3(4.05, 1.20, 1.60))
+		player.look_at_point(Vector3(5.67, 1.68, 2.24))
 		_open_wardrobe()
 
 
@@ -816,7 +820,7 @@ func _reveal_wren() -> void:
 	# Wren now stands in front of the wardrobe instead of inside its solid
 	# mesh, where the player could hear them but never see them.
 	# look at the face, not the chest; the hat then does not hide the eyes
-	player.look_at_point(Vector3(4.05, 0.72, 2.05))
+	player.look_at_point(Vector3(5.67, 0.81, 2.87))
 	_prompt.text = ""
 	_run_node("start")
 
@@ -953,8 +957,10 @@ func _run_node(id: String) -> void:
 		_dlg.show_lines(str(n.get("speaker", "WREN")), lines)
 		await _dlg.line_finished
 	if n.has("options"):
+		player.set_look_enabled(false)
 		_dlg.show_choice(str(n.get("speaker", "YOU")), str(n.get("prompt", "")), n["options"])
 		var picked: int = await _dlg.option_chosen
+		player.set_look_enabled(true)
 		var nxt: Array = n.get("next", [])
 		if picked < nxt.size() and str(nxt[picked]) != "":
 			_run_node(str(nxt[picked]))
@@ -1027,14 +1033,15 @@ func _start_fall() -> void:
 	AudioDirector.stop_ambience(0.8)
 	AudioDirector.stop_heartbeat(1.0)
 	player.can_move = false
+	player.set_look_enabled(false)
 	player.set_physics_process(false)
 	_tunnel.visible = true
 	_fade_to(0.0, 0.2)
 	# camera dives into the wardrobe: no cut, it goes in with them.
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(_cam, "fov", 95.0, 3.6).set_trans(Tween.TRANS_QUAD)
-	tw.tween_property(player, "global_position", Vector3(4.05, 1.0, -3.0), 3.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	player.look_at_point(Vector3(4.05, 0.8, -8.0))
+	tw.tween_property(player, "global_position", Vector3(5.67, 1.4, -4.2), 3.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	player.look_at_point(Vector3(5.67, 1.12, -11.2))
 	_shake = 3.0
 	await get_tree().create_timer(3.8).timeout
 	_shake = 0.0

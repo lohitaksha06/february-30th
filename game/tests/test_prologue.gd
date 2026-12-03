@@ -41,6 +41,7 @@ func _ready() -> void:
 	_check("starts_in_select", int(pro.get("state")) == 0)
 	_check("clock_starts_1159", Clock.hour == 11 and Clock.minute == 59)
 	_check("mouse_visible_for_select", Input.mouse_mode == Input.MOUSE_MODE_VISIBLE)
+	_check("look_disabled_in_select", not bool((pro.get("player") as Node).get("look_enabled")))
 
 	# Pick. The wake is deliberately slow: the prompt must not appear at once.
 	pro.call("_on_pick", "girl")
@@ -60,39 +61,51 @@ func _ready() -> void:
 	_check("free_after_situp", int(pro.get("state")) == 3)
 	_check("physics_back_on", (pro.get("player") as CharacterBody3D).is_physics_processing())
 	_check("can_move_after_situp", bool((pro.get("player") as CharacterBody3D).get("can_move")))
+	_check("look_enabled_after_situp", bool((pro.get("player") as Node).get("look_enabled")))
 	_check("clock_label_1159", (pro.get("clock3d") as Label3D).text == "11:59")
 
-	# Walk test: from the sit-up spot, dead centre of the bedroom door, the
-	# player must be able to cross into the hall without clipping the jamb.
+	# Right-drag must turn the camera even with a visible cursor (web case).
 	var player: CharacterBody3D = pro.get("player")
-	player.teleport(2.30, 0.1, 2.20, -PI * 0.5)
+	var yaw0: float = player.rotation.y
+	var rb := InputEventMouseButton.new()
+	rb.button_index = MOUSE_BUTTON_RIGHT
+	rb.pressed = true
+	player.call("_input", rb)
+	var mm := InputEventMouseMotion.new()
+	mm.relative = Vector2(100, 0)
+	player.call("_input", mm)
+	var yaw1: float = player.rotation.y
+	rb.pressed = false
+	player.call("_input", rb)
+	_check("right_drag_look", absf(yaw1 - yaw0) > 0.1)
+	player.teleport(3.22, 0.1, 3.08, -PI * 0.5)
 	await _wait(0.3)
 	Input.action_press("move_forward")
-	await _wait(1.6)
+	await _wait(2.2)
 	Input.action_release("move_forward")
 	await _wait(0.2)
-	_check("walked_through_bedroom_door", player.global_position.x > 4.9)
+	_check("walked_through_bedroom_door", player.global_position.x > 7.0)
 	_check("walking_on_floor", player.is_on_floor())
 
 	# The other two doorways must be just as walkable.
-	player.teleport(5.60, 0.1, 2.80, -PI * 0.5)
+	player.teleport(7.84, 0.1, 3.92, -PI * 0.5)
 	await _wait(0.2)
 	Input.action_press("move_forward")
 	await _wait(1.2)
 	Input.action_release("move_forward")
 	await _wait(0.2)
-	_check("walked_into_living_room", player.global_position.x > 6.5)
+	_check("walked_into_living_room", player.global_position.x > 9.0)
 
-	player.teleport(10.60, 0.1, 4.70, PI)
+	player.teleport(14.84, 0.1, 6.58, PI)
 	await _wait(0.2)
 	Input.action_press("move_forward")
 	await _wait(1.2)
 	Input.action_release("move_forward")
 	await _wait(0.2)
-	_check("walked_into_kitchen", player.global_position.z > 5.5)
+	_check("walked_into_kitchen", player.global_position.z > 8.8)
 
 	# Clock.
-	player.teleport(2.30, 0.1, 2.20, -PI * 0.5)
+	player.teleport(3.22, 0.1, 3.08, -PI * 0.5)
 	await _wait(0.2)
 	pro.call("_check_clock")
 	await _wait(9.5)
@@ -100,7 +113,7 @@ func _ready() -> void:
 	_check("still_1159", Clock.hour == 11 and Clock.minute == 59)
 
 	# Cake.
-	player.teleport(8.20, 0.1, 2.90, 0.0)
+	player.teleport(11.48, 0.1, 4.06, 0.0)
 	await _wait(0.3)
 	pro.call("_see_cake")
 	await _wait(9.8)
@@ -108,7 +121,7 @@ func _ready() -> void:
 	_check("still_free", int(pro.get("state")) == 3)
 
 	# Returning to the bedroom starts midnight.
-	player.teleport(3.00, 0.1, 2.20, -PI * 0.5)
+	player.teleport(4.20, 0.1, 3.08, -PI * 0.5)
 	await _wait(1.5)
 	_check("midnight_started", bool(pro.get("_midnight_done")))
 	_check("return_state", int(pro.get("state")) == 4)
@@ -122,7 +135,7 @@ func _ready() -> void:
 
 	# Wren is in front of the wardrobe, not inside its solid mesh.
 	var wren: Node3D = pro.get("wren") as Node3D
-	_check("wren_in_front_of_wardrobe", wren.global_position.z > 1.7 and wren.global_position.z < 2.4)
+	_check("wren_in_front_of_wardrobe", wren.global_position.z > 2.5 and wren.global_position.z < 3.2)
 
 	# ESC settings.
 	var pause: Node = pro.get("_pause")

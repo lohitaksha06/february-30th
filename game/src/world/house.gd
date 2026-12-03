@@ -3,8 +3,10 @@ extends Node3D
 ##
 ## docs/prologue.md -- "a SMALL house: four rooms, one floor." The old build
 ## was 9 x 6.4 m with a 1.2 m hallway. That is a corridor, not a house, and it
-## made the player clip every doorframe. This layout is 12 x 8 m with a 1.6 m
-## hallway, 1 m doorways and a 2.9 m ceiling: still small, but walkable.
+## made the player clip every doorframe. The source layout is 12 x 8 m; the
+## scene scales the House node 1.4x, so the world is 16.8 x 11.2 m with a
+## 2.24 m hallway, 1.4 m doors and a 4.06 m ceiling. The player stays
+## child-sized, which is the point: a child in an adult house.
 ##
 ## Playtest fixes:
 ##  - all four rooms have a full outer wall and a 1 m door (the old 0.9 m door
@@ -633,8 +635,8 @@ func _decor() -> void:
 	ceil_spot.rotation_degrees = Vector3(132.0, 0.0, 0.0)
 	ceil_spot.light_color = Color(0.44, 0.60, 1.0)
 	ceil_spot.light_energy = 3.30
-	ceil_spot.spot_range = 4.5
-	ceil_spot.spot_angle = 48.0
+	ceil_spot.spot_range = 6.0
+	ceil_spot.spot_angle = 50.0
 	ceil_spot.spot_attenuation = 0.9
 	ceil_spot.shadow_enabled = false
 	add_child(ceil_spot)
@@ -919,11 +921,11 @@ func _lights() -> void:
 	env.background_color = Color(0.006, 0.007, 0.012)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.15, 0.17, 0.24)
-	env.ambient_light_energy = 0.24
+	env.ambient_light_energy = 0.28
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.02, 0.025, 0.045)
 	env.fog_light_energy = 0.30
-	env.fog_density = 0.024
+	env.fog_density = 0.020
 	env.fog_height = 1.2
 	env.fog_height_density = 0.08
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
@@ -950,21 +952,21 @@ func _lights() -> void:
 	_street_spot.rotation_degrees = Vector3(-132.0, 0.0, 0.0)
 	_street_spot.light_color = Color(0.44, 0.58, 0.92)
 	_street_spot.light_energy = 2.45
-	_street_spot.spot_range = 8.0
+	_street_spot.spot_range = 11.0
 	_street_spot.spot_angle = 58.0
 	_street_spot.spot_attenuation = 1.0
 	_street_spot.shadow_enabled = false
 	add_child(_street_spot)
 
-	_lamp_omni = _omni(Vector3(2.18, 0.78, 3.78), Color(1.0, 0.70, 0.38), 0.62, 2.8)
-	_hall_omni = _omni(Vector3(5.60, 2.52, 2.60), Color(1.0, 0.78, 0.46), 0.66, 3.6)
-	_hall_far = _omni(Vector3(5.60, 2.10, 5.20), Color(1.0, 0.66, 0.36), 0.28, 2.2)
-	_living_omni = _omni(Vector3(9.20, 2.52, 2.40), Color(1.0, 0.76, 0.46), 1.45, 6.6)
-	_floor_lamp = _omni(Vector3(7.20, 1.20, 4.80), Color(1.0, 0.68, 0.38), 0.52, 3.0)
-	_fluor = _omni(Vector3(9.20, 2.48, 6.70), Color(0.70, 0.86, 0.80), 0.70, 4.4)
-	_leak_omni = _omni(Vector3(5.60, 0.16, 5.70), Color(1.0, 0.66, 0.32), 0.24, 1.4)
+	_lamp_omni = _omni(Vector3(2.18, 0.78, 3.78), Color(1.0, 0.70, 0.38), 0.62, 4.0)
+	_hall_omni = _omni(Vector3(5.60, 2.52, 2.60), Color(1.0, 0.78, 0.46), 0.70, 5.0)
+	_hall_far = _omni(Vector3(5.60, 2.10, 5.20), Color(1.0, 0.66, 0.36), 0.30, 3.0)
+	_living_omni = _omni(Vector3(9.20, 2.52, 2.40), Color(1.0, 0.76, 0.46), 1.55, 9.0)
+	_floor_lamp = _omni(Vector3(7.20, 1.20, 4.80), Color(1.0, 0.68, 0.38), 0.55, 4.2)
+	_fluor = _omni(Vector3(9.20, 2.48, 6.70), Color(0.70, 0.86, 0.80), 0.75, 6.0)
+	_leak_omni = _omni(Vector3(5.60, 0.16, 5.70), Color(1.0, 0.66, 0.32), 0.24, 2.0)
 
-	_omni(Vector3(9.20, 1.16, 2.20), Color(1.0, 0.62, 0.26), 0.42, 1.9)
+	_omni(Vector3(9.20, 1.16, 2.20), Color(1.0, 0.62, 0.26), 0.45, 2.6)
 	# A low warm fill so the cake is readable even with the torch off. The
 	# ceiling light alone grazes the sides and leaves the cake a silhouette.
-	_omni(Vector3(9.20, 1.35, 2.75), Color(1.0, 0.70, 0.40), 0.40, 2.4)
+	_omni(Vector3(9.20, 1.35, 2.75), Color(1.0, 0.70, 0.40), 0.45, 3.2)

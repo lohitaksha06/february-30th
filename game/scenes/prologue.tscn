@@ -13,10 +13,11 @@ height = 1.7
 script = ExtResource("1")
 
 [node name="House" type="Node3D" parent="."]
+scale = Vector3(1.4, 1.4, 1.4)
 script = ExtResource("2")
 
 [node name="Player" type="CharacterBody3D" parent="."]
-position = Vector3(2.4, 0.1, 2.4)
+position = Vector3(3.36, 0.1, 3.36)
 script = ExtResource("3")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Player"]
@@ -45,16 +46,16 @@ target_position = Vector3(0, 0, -2.4)
 enabled = true
 
 [node name="Wren" type="Node3D" parent="."]
-position = Vector3(4.05, 0.05, 2.05)
+position = Vector3(5.67, 0.07, 2.87)
 rotation = Vector3(0, -1.44, 0)
 script = ExtResource("4")
 
 [node name="Clock3D" type="Label3D" parent="."]
-position = Vector3(2.4, 0.64, 3.455)
+position = Vector3(3.36, 0.896, 4.837)
 rotation = Vector3(0, 3.1415927, 0)
 text = "11:59"
 font_size = 48
-pixel_size = 0.0018
+pixel_size = 0.0025
 modulate = Color(0.55, 0.85, 1, 1)
 shaded = true
 billboard = 0
